@@ -17,11 +17,13 @@ struct Loanwords {
     /// `beside`: بجانبها كلمة ثبت أنها إنجليزية، فتكفي ثقة الإنجليزي الأعلى ولو قبلها القاموس («ثرو» بعد «drive»).
     mutating func english(for arabic: Word, in heard: [Word], beside: Bool = false) -> String? {
         let bare = Typist.unmarked(arabic.text)
-        guard bare.count > 2, beside || !spelled(bare, "ar") else { return nil }
+        guard bare.count > 2, beside || !spelled(bare, "ar"), !Self.surelyArabic(bare) else { return nil }
         var best: (text: String, score: Double)?
         for one in heard where one.middle > arabic.start - Self.near && one.middle < arabic.end + Self.near {
-            let text = Typist.unmarked(one.text)
-            guard text.count > 2, one.conf >= (beside ? max(0.7, arabic.conf) : Self.sure), spelled(text, "en") else { continue }
+            var text = Typist.unmarked(one.text)
+            // «وال connected» يكتبها الإنجليزي «Well-connected».
+            if let dash = text.firstIndex(of: "-"), Again.leading.contains(text[..<dash].lowercased()) { text = String(text[text.index(after: dash)...]) }
+            guard text.count > 2, !Again.leading.contains(text.lowercased()), one.conf >= (beside ? max(0.7, arabic.conf) : Self.sure), spelled(text, "en") else { continue }
             for prefix in [""] + Self.prefixes where bare.hasPrefix(prefix) && bare.count - prefix.count > 1 {
                 let score = likeness(String(bare.dropFirst(prefix.count)), text) - (prefix.isEmpty ? 0 : 0.01)
                 if score >= (beside ? 0.75 : Self.alike), score > best?.score ?? 0 { best = ((prefix.isEmpty ? "" : prefix + " ") + small(text), score) }
@@ -32,7 +34,7 @@ struct Loanwords {
             for i in heard.indices where heard[i].start > arabic.start - Self.near {
                 for j in i + 1..<max(i + 1, min(i + 3, heard.count)) where heard[j].end < arabic.end + Self.near {
                     let texts = heard[i...j].map { Typist.unmarked($0.text) }
-                    guard heard[i...j].allSatisfy({ $0.conf >= Self.sure }), texts.allSatisfy({ spelled($0, "en") }) else { continue }
+                    guard heard[i...j].allSatisfy({ $0.conf >= Self.sure && !Again.leading.contains(Typist.bare($0.text)) }), texts.allSatisfy({ spelled($0, "en") }) else { continue }
                     for prefix in [""] + Self.prefixes where bare.hasPrefix(prefix) && bare.count - prefix.count > 4 {
                         let score = likeness(String(bare.dropFirst(prefix.count)), texts.joined()) - (prefix.isEmpty ? 0 : 0.01)
                         if score >= 0.7, score > best?.score ?? 0 { best = ((prefix.isEmpty ? "" : prefix + " ") + texts.map { small($0) }.joined(separator: " "), score) }
@@ -42,6 +44,56 @@ struct Loanwords {
         }
         guard let best else { return nil }
         return best.text + arabic.text.dropFirst(bare.count)
+    }
+
+    mutating func real(_ english: String) -> Bool { spelled(english, "en") }
+
+    func listed(_ english: String) -> Bool { Self.common.texts.contains(english) }
+
+    mutating func arabic(_ word: Word) -> Bool {
+        let bare = Typist.unmarked(word.text)
+        return bare.count > 2 && spelled(bare, "ar")
+    }
+
+    /// «Drive throughout» و«Drive-through but» أولهما عبارة من القائمة، فيبقى منها ما في القائمة.
+    func cut(_ words: [Word]) -> [Word] {
+        var parts: [Word] = []
+        for one in words { // «Drive-through» كلمتان
+            let bits = one.text.split(separator: "-"), each = (one.end - one.start) / Double(max(bits.count, 1))
+            for (k, bit) in bits.enumerated() { parts.append(Word(text: String(bit), start: one.start + Double(k) * each, end: one.start + Double(k + 1) * each, conf: one.conf, join: nil)) }
+        }
+        for i in parts.indices.dropLast() {
+            let first = Typist.bare(parts[i].text), second = Typist.bare(parts[i + 1].text)
+            guard let phrase = Self.common.texts.first(where: { $0.hasPrefix(first + " ") && (first + " " + second).hasPrefix($0) }) else { continue }
+            parts[i + 1].text = String(phrase.dropFirst(first.count + 1))
+            return Array(parts[...(i + 1)])
+        }
+        return parts
+    }
+
+    /// حروف لا تُكتب بها كلمة إنجليزية: «دفحنا» كلام عربي ولو لم يعرفها القاموس.
+    private static func surelyArabic(_ word: String) -> Bool { word.contains { "حعضظ".contains($0) } }
+
+    /// كتبها العربي وليست عربية.
+    mutating func foreign(_ arabic: Word) -> Bool {
+        let bare = Typist.unmarked(arabic.text)
+        return bare.count > 2 && !spelled(bare, "ar") && !Self.surelyArabic(bare) && !("وفبلكس".contains(bare.first!) && bare.count > 4 && spelled(String(bare.dropFirst()), "ar"))
+    }
+
+    /// كلمة شائعة من القائمة قيلت مكان كلمة ليست عربية، وسمعها الإنجليزي حين أُسمعت له وحدها: يكفي فيها شبه أقل.
+    mutating func listed(over arabic: Word, in heard: [Word]) -> String? {
+        let bare = Typist.unmarked(arabic.text)
+        for one in heard where one.conf >= 0.6 {
+            let low = Typist.bare(one.text)
+            guard Self.common.texts.contains(low), let prefix = ([""] + Self.prefixes).first(where: { bare.hasPrefix($0) && loosely(String(bare.dropFirst($0.count)), low) >= 0.4 }) else { continue }
+            return (prefix.isEmpty ? "" : prefix + " ") + low + arabic.text.dropFirst(bare.count)
+        }
+        return nil
+    }
+
+    private func loosely(_ arabic: String, _ english: String) -> Double {
+        let a = Self.sounds(arabic: arabic), b = Self.sounds(english: english)
+        return min(a.count, b.count) < 2 || max(a.count, b.count) < 3 ? 0 : 1 - Double(Self.distance(a, b)) / Double(max(a.count, b.count))
     }
 
     /// عبارة إنجليزية قيلت مكان كلمة كتبها العربي وليست عربية: «it doesn't mean» مكان «دزمين».
@@ -83,7 +135,7 @@ struct Loanwords {
     // MARK: الكلمات الشائعة
 
     /// الكتابة ← الإنجليزية: كما في الملف، وبعد توحيد ما يُكتب بأكثر من حرف.
-    private static let common: (exact: [String: String], near: [String: String], sounds: [(way: [Character], full: [Character], text: String)], longest: Int) = {
+    private static let common: (exact: [String: String], near: [String: String], sounds: [(way: [Character], full: [Character], text: String)], texts: Set<String>, longest: Int) = {
         var exact: [String: String] = [:], near: [String: String] = [:], spoken: [(way: [Character], full: [Character], text: String)] = [], longest = 1
         let file = Bundle.main.url(forResource: "loanwords", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         for line in file.split(separator: "\n") where !line.hasPrefix("#") {
@@ -92,11 +144,13 @@ struct Loanwords {
                 let whole = way.replacingOccurrences(of: "_", with: ""), text = parts[0].replacingOccurrences(of: "_", with: " ")
                 longest = max(longest, way.split(separator: "_").count)
                 exact[plain(whole)] = text
+                // «ميتينج» و«ميتينغ» و«ميتينق».
+                if whole.hasSuffix("نج") { for end in "غق" { exact[plain(String(whole.dropLast())) + String(end)] = text } }
                 near[rough(whole)] = text
                 spoken.append((sounds(arabic: whole), full(whole), text))
             }
         }
-        return (exact, near, spoken, longest)
+        return (exact, near, spoken, Set(exact.values.map { $0.lowercased() }), longest)
     }()
 
     private static func plain(_ word: String) -> String {
@@ -185,7 +239,7 @@ struct Loanwords {
     }
 
     /// الحرف الكبير في أول الجملة الإنجليزية لا مكان له وسط العربية، إلا في الأسماء.
-    private mutating func small(_ word: String) -> String {
+    mutating func small(_ word: String) -> String {
         guard word.dropFirst().allSatisfy(\.isLowercase) else { return word }
         let low = word.lowercased()
         return spelled(low, "en") ? low : word

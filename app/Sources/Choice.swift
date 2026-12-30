@@ -26,6 +26,8 @@ struct Choice {
     /// رقم العربية ورقم الإنجليزية إن عملتا معًا.
     private let mixed: (ar: Int, en: Int)?
     private var loans = Loanwords()
+    var again = Again()
+    private var now = 0.0
 
     init(_ langs: [String]) {
         sides = Array(repeating: Side(), count: langs.count)
@@ -43,6 +45,13 @@ struct Choice {
 
     /// كلمات الجملة التالية التي ثبتت، أو nil إن لم يثبت شيء. تثبت حين تثبّتها اللغة التي قيلت بها.
     mutating func next(now: Double) -> [String]? {
+        self.now = now
+        again.clock = now
+        again.hurry = false
+        // كلمة إنجليزية في آخر الكلام سمعها الإنجليزي وحدها: لا مودل يثبّتها، فتثبت بعد السكوت.
+        if let mixed, ends.isEmpty, sides.allSatisfy({ $0.done.isEmpty && $0.open.isEmpty }), let last = pick().last, now - last.word.end > Self.silence {
+            ends.append((mixed.ar, last.word.end + Self.step, now))
+        }
         while let end = ends.first, end.due <= now {
             ends.removeFirst()
             guard end.at > cut else { continue }
@@ -55,7 +64,9 @@ struct Choice {
         return nil
     }
 
-    mutating func finish() -> [String] {
+    mutating func finish(now: Double) -> [String] {
+        self.now = now
+        again.hurry = false
         ends = []
         let picked = pick()
         close(.infinity)
@@ -63,10 +74,14 @@ struct Choice {
     }
 
     /// ما لم يثبت بعد، كل كلمة ومعها الفراغ الذي قبلها.
-    mutating func hearing() -> [String] { Self.texts(pick()) }
+    mutating func hearing() -> [String] {
+        again.hurry = true
+        return Self.texts(pick())
+    }
 
     private mutating func close(_ at: Double) {
         cut = at
+        again.forget()
         for i in sides.indices {
             sides[i].done.removeAll { $0.middle <= at }
             sides[i].open.removeAll { $0.middle <= at }
@@ -76,9 +91,43 @@ struct Choice {
     typealias Picked = (side: Int, word: Word)
 
     private mutating func pick() -> [Picked] {
-        let heard = sides.map { ($0.done + $0.open).filter { $0.middle > cut } }
+        var heard = sides.map { ($0.done + $0.open).filter { $0.middle > cut } }
+        // ما ضاع بين الكلمات العربية يُوضع بينها.
+        var alone: [Double: String] = [:]
+        if let mixed {
+            let arabic = heard[mixed.ar], before = common(heard)
+            // جملة إنجليزية كاملة لا تُقطّع كلمات.
+            let whole = arabic.indices.compactMap { before[$0] == nil ? loans.phrase(over: arabic[$0], in: heard[mixed.en]) : nil }
+            let odd = arabic.indices.map { i in
+                before[i] == nil && arabic[i].text.count > 2 && !whole.contains { $0.contains(arabic[i].middle) } && (loans.foreign(arabic[i]) || arabic[i].conf < 0.5) && loans.english(for: arabic[i], in: heard[mixed.en]) == nil
+            }
+            var i = 0
+            while i < arabic.count {
+                var j = i
+                while odd[i], j + 1 < arabic.count, odd[j + 1], arabic[j + 1].start - arabic[j].end < 0.3 { j += 1 }
+                defer { i = j + 1 }
+                let next = j + 1 < arabic.count ? arabic[j + 1].start : now
+                guard odd[i], j - i < 3, j + 1 < arabic.count || next - arabic[j].end > 0.3 else { continue }
+                let words = again.over(arabic[i...j], after: i > 0 ? arabic[i - 1].end : max(cut, 0), before: next)
+                var one = arabic[i]
+                one.text = arabic[i...j].map { Typist.unmarked($0.text) }.joined() + arabic[j].text.dropFirst(Typist.unmarked(arabic[j].text).count)
+                guard let text = loans.english(for: one, in: words) ?? loans.listed(over: one, in: words) else { continue }
+                for k in i...j { alone[arabic[k].start] = k == i ? text : "" }
+            }
+            let fill = again.fill(arabic, beside: heard[mixed.en], outside: whole, from: max(cut, 0), now: now, loans: &loans)
+            for one in fill {
+                var one = one
+                if one.text.unicodeScalars.first!.value < 0x600 {
+                    one.text = loans.small(Typist.unmarked(one.text))
+                    alone[one.start] = one.text
+                }
+                heard[mixed.ar].append(one)
+            }
+            heard[mixed.ar].sort { $0.start < $1.start }
+        }
         let all = heard.enumerated().flatMap { i, words in words.map { (side: i, word: $0) } }
-        let common = mixed.map { loans.common(in: heard[$0.ar], beside: heard[$0.en]) } ?? [:]
+        var common = common(heard)
+        if let mixed { for (i, w) in heard[mixed.ar].enumerated() { if let text = alone[w.start], common[i] == nil { common[i] = text } } }
         guard sides.count > 1, Set(all.map(\.side)).count > 1 else {
             guard let mixed, all.first?.side == mixed.ar else { return all }
             return all.enumerated().map { i, one in
@@ -143,6 +192,8 @@ struct Choice {
         }
         return picked
     }
+
+    private mutating func common(_ heard: [[Word]]) -> [Int: String] { mixed.map { loans.common(in: heard[$0.ar], beside: heard[$0.en]) } ?? [:] }
 
     private static func texts(_ picked: [Picked]) -> [String] {
         var out: [String] = []
