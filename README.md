@@ -40,7 +40,7 @@ On an M1 Pro with two languages it takes about one processor core while you spea
 
 ## What it does not do well
 
-- An English word inside an Arabic sentence is written in English when it is heard clearly («من ال drive through»), but some still come out in Arabic letters, such as «السيرتش» for "search". With other pairs of languages a single foreign word usually takes the letters of the sentence it is in.
+- An English word inside an Arabic sentence is written in English when it is common («أرسل ال file على ال email») or heard clearly («وال previous experiences»). Others still come out in Arabic letters. With other pairs of languages a single foreign word usually takes the letters of the sentence it is in.
 - Sometimes a word that has just been typed is corrected once more of the sentence is heard. That is what the red dot is telling you.
 - Two languages can run together, not more.
 
@@ -80,7 +80,7 @@ build/Imla.app/Contents/MacOS/imla --file speech.wav --langs ar,en --live
 
 TinyASR recognizes one language at a time. Imla runs one recognizer per language on the same sound, and both write what they hear along with how sure they are of every word; the wrong language is usually silent or unsure. Imla then takes the most convincing path through the two, with a cost for every switch so that one odd word does not flip the sentence. That is [`Choice.swift`](app/Sources/Choice.swift).
 
-Arabic with English gets one more step, because the Arabic recognizer spells English words in Arabic letters and is sure of them («إكسبيرينسز»). When such a word is not in the Mac's own Arabic dictionary, and at that moment the English recognizer heard a real English word that sounds like it ("experiences"), the English one is written. There is no word list: that is [`Loanwords.swift`](app/Sources/Loanwords.swift).
+Arabic with English gets one more step, because the Arabic recognizer spells English words in Arabic letters and is sure of them («إكسبيرينسز»). When such a word is not in the Mac's own Arabic dictionary, and at that moment the English recognizer heard a real English word that sounds like it ("experiences"), the English one is written. The English recognizer rarely hears a single word, though, so about 300 common ones are listed in [`loanwords.txt`](app/Resources/loanwords.txt); a word missing from it is one line to add. All of this is in [`Loanwords.swift`](app/Sources/Loanwords.swift).
 
 | | |
 |---|---|

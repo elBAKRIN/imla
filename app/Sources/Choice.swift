@@ -78,13 +78,27 @@ struct Choice {
     private mutating func pick() -> [Picked] {
         let heard = sides.map { ($0.done + $0.open).filter { $0.middle > cut } }
         let all = heard.enumerated().flatMap { i, words in words.map { (side: i, word: $0) } }
-        guard sides.count > 1, Set(all.map(\.side)).count > 1 else { return all }
+        let common = mixed.map { loans.common(in: heard[$0.ar]) } ?? [:]
+        guard sides.count > 1, Set(all.map(\.side)).count > 1 else {
+            guard let mixed, all.first?.side == mixed.ar else { return all }
+            return all.enumerated().map { i, one in
+                var one = one
+                if let text = common[i] { one.word.text = text }
+                return one
+            }
+        }
         let from = all.map(\.word.start).min()! - Self.around
         let count = Int((all.map(\.word.end).max()! + Self.around - from) / Self.step) + 1
         // كلمة كتبها العربي وليست عربية، وسمعها الإنجليزي: لا يُحسب للعربي فيها شيء.
         var english: [Double: String] = [:], lost = Set<Double>(), phrases: [ClosedRange<Double>] = []
+        var raised: [Double: Double] = [:]
         if let mixed {
-            for w in heard[mixed.ar] {
+            for (i, w) in heard[mixed.ar].enumerated() {
+                if let text = common[i] {
+                    english[w.start] = text
+                    raised[w.start] = loans.alone(w, among: heard[mixed.ar], common: common, in: heard[mixed.en])
+                    continue
+                }
                 if let text = loans.english(for: w, in: heard[mixed.en]) { english[w.start] = text; lost.insert(w.start) }
                 if let phrase = loans.phrase(over: w, in: heard[mixed.en]) { phrases.append(phrase); lost.insert(w.start) }
             }
@@ -93,7 +107,7 @@ struct Choice {
             var line = [Double](repeating: 0, count: count)
             for w in words where side != mixed?.ar || !lost.contains(w.start) {
                 let a = max(0, Int((w.start - Self.around - from) / Self.step)), b = min(count - 1, Int((w.end + Self.around - from) / Self.step))
-                if a <= b { for i in a...b { line[i] = max(line[i], w.conf, Self.least) } }
+                if a <= b { for i in a...b { line[i] = max(line[i], w.conf, Self.least, side == mixed?.ar ? raised[w.start] ?? 0 : 0) } }
             }
             return line
         }

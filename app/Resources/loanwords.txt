@@ -1,0 +1,315 @@
+# English words that people say inside Arabic speech, and how the Arabic recognizer writes them.
+# "_" is a space, on both sides. Read by Loanwords.swift: the exact spelling is enough, and a near one (ق or غ for ج, ط for ت,
+# ص for س, تش for ش) counts only when the Mac's Arabic dictionary does not know the word.
+# Left out on purpose: words that also mean something in Arabic (سيف, جيت, فول), and words that are simply Arabic by now
+# (فيديو, موبايل, بلوتوث).
+drive درايف
+through ثرو
+file فايل
+files فايلز
+folder فولدر
+email ايميل
+emails ايميلات ايميلز
+meeting ميتينج ميتنج
+meetings ميتينجز ميتنجز ميتنجات
+search سيرتش سرتش
+settings سيتينجز سيتنجز ستنجز ستينجز
+setting سيتينج سيتنج ستينج
+password باسوورد باسورد
+username يوزرنيم
+user يوزر
+users يوزرز
+admin ادمن
+account اكاونت
+accounts اكاونتات اكاونتس
+login لوجين لوج_ان
+logout لوج_اوت
+sign_in ساين_ان
+sign_up ساين_اب
+update ابديت اب_ديت
+updates ابديتس ابديتات
+upgrade ابجريد
+download داونلود داون_لود
+upload ابلود اب_لود
+link لينك
+links لينكس لينكات
+website ويبسايت ويب_سايت
+web ويب
+online اونلاين اون_لاين
+offline اوفلاين اوف_لاين
+application ابليكيشن ابلكيشن
+applications ابليكيشنز
+software سوفتوير سوفت_وير
+hardware هاردوير هارد_وير
+server سيرفر
+servers سيرفرات سيرفرز
+database داتابيس داتا_بيس
+data داتا
+code كود
+coding كودينج
+developer ديفلوبر ديفيلوبر
+developers ديفلوبرز
+development ديفلوبمنت ديفيلوبمنت
+design ديزاين
+designer ديزاينر
+dashboard داشبورد داش_بورد
+model موديل
+models موديلز
+project بروجكت بروجيكت
+projects بروجكتس بروجيكتس
+product برودكت
+products برودكتس
+version فيرجن فيرجين
+release ريليس
+bug باج
+bugs باجز
+debug ديبج ديباج
+error ايرور
+errors ايرورز
+test تيست تست
+testing تيستينج تستنج
+feature فيتشر فيتشار
+features فيتشرز
+button بوتن باتن
+screen سكرين
+screenshot سكرينشوت سكرين_شوت
+screenshots سكرينشوتات سكرينشوتس
+keyboard كيبورد كي_بورد
+mouse ماوس
+laptop لابتوب لاب_توب
+desktop ديسكتوب ديسك_توب
+charger تشارجر
+battery باتري
+wireless وايرلس
+backup باك_اب باكاب
+cloud كلاود
+Claude كلود
+GitHub قيت_هب قيت_هوب جيت_هوب جيت_هب جيتهب جيت_هاب جيتهاب
+commit كوميت
+push بوش
+branch برانش
+merge ميرج
+repository ريبوزيتوري
+pull_request بول_ريكويست
+request ريكويست
+requests ريكويستات ريكويستس
+API اي_بي_اي ايه_بي_اي
+framework فريموورك فريم_وورك
+library لايبراري
+package باكج باكيج
+plugin بلجن بلاجن
+script سكربت سكريبت
+terminal تيرمنال ترمنال
+notification نوتيفيكيشن نوتفكيشن
+notifications نوتيفيكيشنز نوتفكيشنز
+message مسج ميسج
+messages مسجات ميسجز
+chat تشات شات
+group جروب
+groups جروبات
+channel تشانل شانل
+story ستوري
+stories ستوريز
+post بوست
+posts بوستات
+like لايك
+likes لايكات
+share شير
+follow فولو
+followers فولورز
+comment كومنت
+comments كومنتات كومنتس
+content كونتنت
+marketing ماركتينج ماركتنج
+market ماركت
+branding براندينج براندنج
+brand براند
+brands براندز براندات
+business بزنس بيزنس
+startup ستارتاب ستارت_اب
+manager مانجر مانيجر
+management مانجمنت مانيجمنت
+leader ليدر
+member ميمبر
+partner بارتنر
+partners بارتنرز
+partnership بارتنرشب بارتنرشيب
+investor انفستر انفيستور
+investors انفسترز انفستورز
+investment انفستمنت
+budget بادجت بدجت
+cost كوست
+costs كوستس
+profit بروفت
+margin مارجن
+margins مارجنز
+discount ديسكاونت
+offer اوفر
+offers اوفرز
+order اوردر
+orders اوردرات اوردرز
+delivery ديلفري ديليفري
+customer كستمر كاستمر
+customers كستمرز
+customer_service كستمر_سيرفس
+service سيرفس
+services سيرفسز
+support سابورت
+feedback فيدباك فيد_باك
+report ريبورت
+reports ريبورتات ريبورتس
+presentation برزنتيشن بريزنتيشن
+strategy ستراتيجي
+target تارجت
+schedule سكجول سكيجول
+deadline ديدلاين ديد_لاين
+process بروسس
+processes بروسيسز بروسسز
+system سيستم
+systems سيستمز
+network نتوورك نيتوورك
+security سكيورتي سيكيورتي
+privacy برايفسي
+policy بوليسي
+interview انترفيو
+training ترينينج تريننج
+course كورس
+courses كورسات كورسز
+education اديوكيشن اجيوكيشن اديكيشن اجيكيشن
+experience اكسبيرينس اكسبرينس
+experiences اكسبيرينسز
+previous بريفيس بريفيوس
+skills سكلز
+level ليفل
+levels ليفلز
+challenge تشالنج شالنج
+option اوبشن
+options اوبشنز
+choice تشويس
+default ديفولت
+normal نورمال نورمل
+special سبيشل سبشل
+simple سيمبل
+easy ايزي
+perfect بيرفكت برفكت
+nice نايس
+amazing اميزينج
+professional بروفيشنال بروفيشنل
+premium بريميوم
+free فري
+empty امبتي
+ready ريدي
+fresh فريش
+quality كواليتي
+performance بيرفورمانس برفورمنس
+speed سبيد
+size سايز
+style ستايل
+format فورمات
+color كلر
+background باكجراوند باك_جراوند
+theme ثيم
+dark دارك
+light_mode لايت_مود
+dark_mode دارك_مود
+mode مود
+layout ليآوت لي_اوت
+menu منيو مينيو
+home هوم
+profile بروفايل
+status ستيتس ستاتس
+live لايف
+stream ستريم
+streaming ستريمنج ستريمينج
+recording ريكوردينج ريكوردنج
+record ريكورد
+voice فويس
+speaker سبيكر
+headphones هيدفون هيدفونز
+video_call فيديو_كول
+copy كوبي
+paste بيست
+delete ديليت دليت
+cancel كانسل
+restart ريستارت ري_ستارت
+start ستارت
+stop ستوب
+play بلاي
+gaming جيمنج جيمينج
+gamer جيمر
+PlayStation بلايستيشن بلاي_ستيشن
+Xbox اكس_بوكس اكسبوكس
+shopping شوبينج شوبنج
+store ستور
+shop شوب
+coffee كوفي
+coffee_shop كوفي_شوب
+takeaway تيك_اواي تيكاواي
+breakfast بريكفاست
+lunch لانش
+dinner دينر
+weekend ويكند ويك_اند
+holiday هوليداي
+flight فلايت
+airport ايربورت
+hotel هوتيل
+booking بوكينج بوكنج
+check_in تشيك_ان شيك_ان
+check_out تشيك_اوت شيك_اوت
+ticket تيكت
+tickets تيكتس تيكتات
+parking باركينج باركنج
+workout وركاوت وورك_اوت
+fitness فتنس فيتنس
+party بارتي
+movie موفي
+series سيريز
+music ميوزك ميوزيك
+playlist بلايلست بلاي_ليست
+influencer انفلونسر
+social_media سوشيال_ميديا سوشال_ميديا
+social سوشيال سوشال
+media ميديا
+artificial_intelligence ارتفيشال_انتلجنس
+machine_learning ماشين_ليرنينج
+chatbot تشات_بوت شات_بوت
+bot بوت
+prompt برومبت
+token توكن
+tokens توكنز
+benchmark بنشمارك بنش_مارك
+open_source اوبن_سورس
+source_code سورس_كود
+Python بايثون
+JavaScript جافاسكربت جافا_سكربت
+GTA جي_تي_اي جي_تي_ايه
+GPT جي_بي_تي
+ChatGPT تشات_جي_بي_تي شات_جي_بي_تي
+PDF بي_دي_اف
+USB يو_اس_بي
+SDK اس_دي_كي
+CEO سي_اي_او
+VIP في_اي_بي
+WiFi واي_فاي وايفاي
+GPS جي_بي_اس
+thank_you ثانك_يو ثينك_يو
+thanks ثانكس
+please بليز
+sorry سوري
+welcome ويلكم
+good_morning جود_مورنينج جود_مورنج
+of_course اوف_كورس
+by_the_way باي_ذا_واي
+anyway اني_واي
+actually اكتشولي اكتشوالي
+basically بيسكلي بيسيكلي
+exactly اجزاكتلي
+literally ليترلي ليتيرلي
+maybe ميبي
+already اولريدي
+important امبورتنت
+team_leader تيم_ليدر
+call_center كول_سنتر
+gameplay جيم_بلاي جيمبلاي
+AI اي_آي ايه_آي
+HR اتش_ار

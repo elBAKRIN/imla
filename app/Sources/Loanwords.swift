@@ -2,6 +2,7 @@ import AppKit
 
 /// كلمة إنجليزية وسط كلام عربي: يكتبها المودل العربي بحروفه («إكسبيرينسز») واثقًا، ويسمعها الإنجليزي في اللحظة نفسها
 /// («experiences»). فإن لم تكن عربية في قاموس الجهاز، وكانت كلمة الإنجليزي صحيحة وتشبهها نطقًا، فهي إنجليزية.
+/// والكلمة المفردة لا يسمعها الإنجليزي غالبًا، فالشائع منها في `loanwords.txt` («الفايل» ← «ال file»).
 struct Loanwords {
     private static let near = 0.3 // ثانية بين موضعي الكلمة عند المودلين
     private static let alike = 0.6
@@ -41,6 +42,79 @@ struct Loanwords {
         let sure = words.reduce(0) { $0 + $1.conf } / Double(words.count)
         let real = words.filter { spelled(Typist.unmarked($0.text), "en") }.count
         return words.count > 2 && sure >= 0.5 && Double(real) >= 0.8 * Double(words.count) ? heard[from].start...heard[to].end : nil
+    }
+
+    // MARK: الكلمات الشائعة
+
+    /// الكتابة ← الإنجليزية: كما في الملف، وبعد توحيد ما يُكتب بأكثر من حرف.
+    private static let common: (exact: [String: String], near: [String: String], longest: Int) = {
+        var exact: [String: String] = [:], near: [String: String] = [:], longest = 1
+        let file = Bundle.main.url(forResource: "loanwords", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        for line in file.split(separator: "\n") where !line.hasPrefix("#") {
+            let parts = line.split(separator: " ").map(String.init)
+            for way in parts.dropFirst() {
+                let whole = way.replacingOccurrences(of: "_", with: ""), text = parts[0].replacingOccurrences(of: "_", with: " ")
+                longest = max(longest, way.split(separator: "_").count)
+                exact[plain(whole)] = text
+                near[rough(whole)] = text
+            }
+        }
+        return (exact, near, longest)
+    }()
+
+    private static func plain(_ word: String) -> String {
+        String(word.unicodeScalars.filter { !(0x64B...0x652).contains($0.value) && $0.value != 0x640 }.map { "أإ".unicodeScalars.contains($0) ? "ا" : $0 == "ى" ? "ي" : Character($0) })
+    }
+
+    private static func rough(_ word: String) -> String {
+        let same: [Character: Character] = ["آ": "ا", "ق": "ج", "غ": "ج", "گ": "ج", "ط": "ت", "ص": "س", "ڤ": "ف", "پ": "ب", "چ": "ش"]
+        return String(flat(String(plain(word).replacingOccurrences(of: "تش", with: "ش").map { same[$0] ?? $0 })))
+    }
+
+    /// ما في كلام العربي من الكلمات الشائعة: رقم الكلمة ← نصها الإنجليزي، وفارغ لما دخل في التي قبله («جي تي اي» ← «GTA»).
+    mutating func common(in words: [Word]) -> [Int: String] {
+        var out: [Int: String] = [:]
+        var i = 0
+        while i < words.count {
+            var took = 1
+            for count in stride(from: min(Self.common.longest, words.count - i), through: 1, by: -1) {
+                let run = words[i..<i + count]
+                let bare = run.map { Typist.unmarked($0.text).trimmingCharacters(in: .whitespaces) }
+                // كلمات متتابعة بلا وقفة ولا علامة بينها.
+                guard zip(run, run.dropFirst()).allSatisfy({ $1.start - $0.end < Self.breath }), zip(run, bare).dropLast().allSatisfy({ $0.text == $1 }),
+                      let text = common(bare) else { continue }
+                out[i] = text + run.last!.text.dropFirst(bare.last!.count)
+                for k in 1..<max(count, 2) where k < count { out[i + k] = "" }
+                took = count
+                break
+            }
+            i += took
+        }
+        return out
+    }
+
+    /// ما سمعه الإنجليزي هنا هو هذه الكلمات الشائعة وحدها، فلا يغلب العربي بها: «ال drive through» لا «And drive through».
+    /// يعيد ثقة تكفي لذلك، أو nil إن كان ما حولها كلامًا إنجليزيًا.
+    func alone(_ word: Word, among arabic: [Word], common: [Int: String], in heard: [Word]) -> Double? {
+        guard let at = heard.firstIndex(where: { $0.end > word.start && $0.start < word.end }) else { return nil }
+        var from = at, to = at
+        while from > 0, heard[from].start - heard[from - 1].end < Self.breath { from -= 1 }
+        while to + 1 < heard.count, heard[to + 1].start - heard[to].end < Self.breath { to += 1 }
+        for (i, one) in arabic.enumerated() where one.middle > heard[from].start && one.middle < heard[to].end && common[i] == nil { return nil }
+        return heard[from...to].map(\.conf).max()! + 0.05
+    }
+
+    private mutating func common(_ words: [String]) -> String? {
+        let whole = words.joined()
+        guard whole.count > 2 else { return nil }
+        let arabic = words.allSatisfy { spelled($0, "ar") }
+        for prefix in [""] + Self.prefixes where whole.hasPrefix(prefix) && whole.count - prefix.count > 2 {
+            // «وجود» ليست «و good»: الحرف الواحد لا يُفصل من كلمة عربية.
+            if prefix.count == 1, arabic { continue }
+            let rest = String(whole.dropFirst(prefix.count))
+            if let text = Self.common.exact[Self.plain(rest)] ?? (arabic ? nil : Self.common.near[Self.rough(rest)]) { return (prefix.isEmpty ? "" : prefix + " ") + text }
+        }
+        return nil
     }
 
     private mutating func spelled(_ word: String, _ lang: String) -> Bool {
