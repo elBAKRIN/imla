@@ -1,0 +1,3 @@
+CFBundleName = "إملاء";
+CFBundleDisplayName = "إملاء";
+NSMicrophoneUsageDescription = "ليسمع كلامك أثناء الإملاء ويحوّله إلى نص على جهازك.";
