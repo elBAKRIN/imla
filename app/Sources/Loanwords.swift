@@ -44,6 +44,29 @@ struct Loanwords {
         return words.count > 2 && sure >= 0.5 && Double(real) >= 0.8 * Double(words.count) ? heard[from].start...heard[to].end : nil
     }
 
+    /// كلام عربي كتبه الإنجليزي بحروفه: «Rachtan should drive through Tradgawa» مكان «رحت الدرايف ثرو طلبت قهوة».
+    /// يعيد لكل كلمة إنجليزية نصيبها من ثقتها: صفر لما ليس إنجليزيًا وسمع العربي مكانه عربية، وما معه في العبارة بقدر الصحيح فيها.
+    mutating func shares(of heard: [Word], against arabic: [Word], common: [Int: String]) -> [Double] {
+        var out = [Double](repeating: 1, count: heard.count)
+        var from = 0
+        while from < heard.count {
+            var to = from
+            while to + 1 < heard.count, heard[to + 1].start - heard[to].end < Self.breath { to += 1 }
+            var fake = 0
+            for i in from...to where !spelled(Typist.unmarked(heard[i].text), "en") {
+                let over = arabic.indices.filter { arabic[$0].middle > heard[i].start - 0.1 && arabic[$0].middle < heard[i].end + 0.1 }
+                guard !over.isEmpty, over.allSatisfy({ arabic[$0].conf >= 0.6 && (common[$0] != nil || spelled(Typist.unmarked(arabic[$0].text), "ar")) }) else { continue }
+                out[i] = 0
+                fake += 1
+            }
+            // اسم واحد في جملة إنجليزية طويلة لا يُضعفها.
+            let share = 1 - Double(fake) / Double(to - from + 1)
+            if share < 0.75 { for i in from...to { out[i] *= share } }
+            from = to + 1
+        }
+        return out
+    }
+
     // MARK: الكلمات الشائعة
 
     /// الكتابة ← الإنجليزية: كما في الملف، وبعد توحيد ما يُكتب بأكثر من حرف.

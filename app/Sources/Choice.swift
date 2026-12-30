@@ -103,11 +103,13 @@ struct Choice {
                 if let phrase = loans.phrase(over: w, in: heard[mixed.en]) { phrases.append(phrase); lost.insert(w.start) }
             }
         }
+        let shares = mixed.map { loans.shares(of: heard[$0.en], against: heard[$0.ar], common: common) } ?? []
         let sure = heard.enumerated().map { side, words in
             var line = [Double](repeating: 0, count: count)
-            for w in words where side != mixed?.ar || !lost.contains(w.start) {
+            for (n, w) in words.enumerated() where side != mixed?.ar || !lost.contains(w.start) {
+                let share = side == mixed?.en ? shares[n] : 1
                 let a = max(0, Int((w.start - Self.around - from) / Self.step)), b = min(count - 1, Int((w.end + Self.around - from) / Self.step))
-                if a <= b { for i in a...b { line[i] = max(line[i], w.conf, Self.least, side == mixed?.ar ? raised[w.start] ?? 0 : 0) } }
+                if a <= b { for i in a...b { line[i] = max(line[i], max(w.conf, Self.least) * share, side == mixed?.ar ? raised[w.start] ?? 0 : 0) } }
             }
             return line
         }
