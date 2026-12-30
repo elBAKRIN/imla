@@ -2,7 +2,7 @@ import Foundation
 
 /// كلمة كما أعطاها المودل: نصها ووقتها، ومدى ثقته بها.
 struct Word: Decodable {
-    let text: String
+    var text: String
     let start: Double
     let end: Double
     let conf: Double
@@ -25,7 +25,7 @@ final class Engine {
     private var sessions: [OpaquePointer] = []
     /// للفحص بالملفات: المحرّك يراجع الجملة مرات أقل حين يبطئ الجهاز، فتتغيّر النتيجة مع زحامه. وبهذه لا تتغيّر.
     static var steady = false
-    private var choice = Choice(count: 0)
+    private var choice = Choice([])
     private var clock = 0.0 // ثواني الصوت منذ البدء
 
     /// يفتح ملفات اللغات المختارة ويغلق غيرها.
@@ -66,7 +66,7 @@ final class Engine {
                 if !words.isEmpty { tinyasr_session_set_context(session, nil, words, nil, 0) }
                 self.sessions.append(session)
             }
-            self.choice = Choice(count: langs.count)
+            self.choice = Choice(langs)
             self.clock = 0
             done(self.sessions.isEmpty ? t("اختر لغة أولًا.", "Choose a language first.") : nil)
         }
@@ -77,7 +77,7 @@ final class Engine {
             guard !self.sessions.isEmpty else { return }
             self.clock += Double(pcm.count) / 16000
             self.read { session in pcm.withUnsafeBufferPointer { tinyasr_session_push(session, $0.baseAddress, $0.count) } }
-            self.onPartial(self.choice.hearing)
+            self.onPartial(self.choice.hearing())
         }
     }
 

@@ -1,0 +1,107 @@
+import AppKit
+
+/// كلمة إنجليزية وسط كلام عربي: يكتبها المودل العربي بحروفه («إكسبيرينسز») واثقًا، ويسمعها الإنجليزي في اللحظة نفسها
+/// («experiences»). فإن لم تكن عربية في قاموس الجهاز، وكانت كلمة الإنجليزي صحيحة وتشبهها نطقًا، فهي إنجليزية.
+struct Loanwords {
+    private static let near = 0.3 // ثانية بين موضعي الكلمة عند المودلين
+    private static let alike = 0.6
+    private static let sure = 0.4
+    private static let breath = 0.45 // ثانية بين كلمتين في عبارة واحدة
+    private static let prefixes = ["وبال", "وال", "فال", "بال", "كال", "ولل", "فلل", "ال", "لل", "و", "ف", "ب", "ل"]
+
+    private var known: [String: Bool] = [:]
+    private var pairs: [String: Double] = [:]
+
+    /// الكلمة الإنجليزية التي قيلت مكان هذه العربية، ومعها ما التصق بأولها: «والبريفيس» ← «وال previous».
+    /// `beside`: بجانبها كلمة ثبت أنها إنجليزية، فتكفي ثقة الإنجليزي الأعلى ولو قبلها القاموس («ثرو» بعد «drive»).
+    mutating func english(for arabic: Word, in heard: [Word], beside: Bool = false) -> String? {
+        let bare = Typist.unmarked(arabic.text)
+        guard bare.count > 2, beside || !spelled(bare, "ar") else { return nil }
+        var best: (text: String, score: Double)?
+        for one in heard where one.middle > arabic.start - Self.near && one.middle < arabic.end + Self.near {
+            let text = Typist.unmarked(one.text)
+            guard text.count > 2, one.conf >= (beside ? max(0.7, arabic.conf) : Self.sure), spelled(text, "en") else { continue }
+            for prefix in [""] + Self.prefixes where bare.hasPrefix(prefix) && bare.count - prefix.count > 1 {
+                let score = likeness(String(bare.dropFirst(prefix.count)), text) - (prefix.isEmpty ? 0 : 0.01)
+                if score >= (beside ? 0.75 : Self.alike), score > best?.score ?? 0 { best = ((prefix.isEmpty ? "" : prefix + " ") + small(text), score) }
+            }
+        }
+        guard let best else { return nil }
+        return best.text + arabic.text.dropFirst(bare.count)
+    }
+
+    /// عبارة إنجليزية قيلت مكان كلمة كتبها العربي وليست عربية: «it doesn't mean» مكان «دزمين».
+    mutating func phrase(over arabic: Word, in heard: [Word]) -> ClosedRange<Double>? {
+        let bare = Typist.unmarked(arabic.text)
+        guard bare.count > 2, let at = heard.firstIndex(where: { $0.end > arabic.start && $0.start < arabic.end }), !spelled(bare, "ar") else { return nil }
+        var from = at, to = at
+        while from > 0, heard[from].start - heard[from - 1].end < Self.breath { from -= 1 }
+        while to + 1 < heard.count, heard[to + 1].start - heard[to].end < Self.breath { to += 1 }
+        let words = heard[from...to]
+        let sure = words.reduce(0) { $0 + $1.conf } / Double(words.count)
+        let real = words.filter { spelled(Typist.unmarked($0.text), "en") }.count
+        return words.count > 2 && sure >= 0.5 && Double(real) >= 0.8 * Double(words.count) ? heard[from].start...heard[to].end : nil
+    }
+
+    private mutating func spelled(_ word: String, _ lang: String) -> Bool {
+        let key = lang + word
+        if let was = known[key] { return was }
+        let at = NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: lang, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil)
+        known[key] = at.location == NSNotFound
+        return known[key]!
+    }
+
+    /// الحرف الكبير في أول الجملة الإنجليزية لا مكان له وسط العربية، إلا في الأسماء.
+    private mutating func small(_ word: String) -> String {
+        guard word.dropFirst().allSatisfy(\.isLowercase) else { return word }
+        let low = word.lowercased()
+        return spelled(low, "en") ? low : word
+    }
+
+    // MARK: التشابه في النطق
+
+    /// من 0 إلى 1: كم تتفق الكلمتان في حروفهما الساكنة، فالحركات تُكتب بالعربية كيف اتفق.
+    private mutating func likeness(_ arabic: String, _ english: String) -> Double {
+        let key = arabic + "|" + english
+        if let was = pairs[key] { return was }
+        let a = Self.sounds(arabic: arabic), b = Self.sounds(english: english.lowercased())
+        var row = Array(0...b.count)
+        for i in a.indices {
+            var last = row[0]
+            row[0] = i + 1
+            for j in b.indices {
+                let now = min(row[j + 1] + 1, row[j] + 1, last + (a[i] == b[j] ? 0 : 1))
+                last = row[j + 1]
+                row[j + 1] = now
+            }
+        }
+        // القصيرة تشبه كلمات كثيرة، فلا تُقبل إلا مطابقة: «سيرتش» ليست «surge».
+        let long = max(a.count, b.count)
+        let score = min(a.count, b.count) < 2 || (long < 4 && row[b.count] > 0) ? 0 : 1 - Double(row[b.count]) / Double(long)
+        pairs[key] = score
+        return score
+    }
+
+    private static let arabicSounds: [Character: String] = [
+        "ب": "B", "ف": "B", "پ": "B", "ڤ": "B", "ت": "T", "ط": "T", "د": "T", "ض": "T", "ث": "T", "ذ": "T", "س": "S", "ص": "S", "ز": "S", "ظ": "S",
+        "ش": "X", "ج": "J", "چ": "C", "ك": "K", "ق": "K", "غ": "K", "گ": "K", "خ": "K", "م": "M", "ن": "N", "ل": "L", "ر": "R",
+    ]
+
+    private static func sounds(arabic: String) -> [Character] {
+        flat(arabic.replacingOccurrences(of: "تش", with: "چ").reduce(into: "") { $0 += arabicSounds[$1] ?? "" })
+    }
+
+    private static func sounds(english word: String) -> [Character] {
+        var w = word
+        for (from, to) in [("tion", "XN"), ("sion", "XN"), ("tch", "C"), ("sch", "SK"), ("ck", "K"), ("ch", "C"), ("sh", "X"), ("ph", "B"), ("gh", ""), ("th", "T"),
+                           ("qu", "K"), ("ce", "S"), ("ci", "S"), ("cy", "S"), ("dge", "J"), ("ge", "J"), ("gi", "J"), ("kn", "N"), ("wr", "R"), ("x", "KS")] {
+            w = w.replacingOccurrences(of: from, with: to)
+        }
+        let one: [Character: String] = ["b": "B", "p": "B", "f": "B", "v": "B", "t": "T", "d": "T", "s": "S", "z": "S", "j": "J", "k": "K", "c": "K", "g": "K", "q": "K", "m": "M", "n": "N", "l": "L", "r": "R"]
+        return flat(w.reduce(into: "") { $0 += $1.isUppercase ? String($1) : one[$1] ?? "" })
+    }
+
+    private static func flat(_ text: String) -> [Character] {
+        text.reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+    }
+}

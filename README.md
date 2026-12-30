@@ -34,13 +34,13 @@ Imla uses [TinyASR](https://github.com/dkaraush/tinyasr), a small open speech re
 
 Those tests are mostly clear, read speech. Fast talk, dialect and noise come out worse.
 
-Using two languages at once costs next to nothing. In a small test of our own, 50 public clips of everyday Saudi speech came out word for word the same with Arabic and English together as with Arabic alone, except for three in which the speaker switches to English: there the English was written as English, and in one of them two Arabic words before it were lost. None of 20 English clips picked up any Arabic.
+Using two languages at once costs next to nothing. In a small test of our own with version 1.1, 50 public clips of everyday Saudi speech came out word for word the same with Arabic and English together as with Arabic alone, except for three in which the speaker switches to English: there the English was written as English, and in one of them two Arabic words before it were lost. None of 20 English clips picked up any Arabic.
 
 On an M1 Pro with two languages it takes about one processor core while you speak, nothing the rest of the time, and 140 to 340 MB of memory.
 
 ## What it does not do well
 
-- A single foreign word inside a sentence is usually written in the letters of that sentence's language: an English "search" in an Arabic sentence comes out as «سيرتش». A whole phrase in the other language is written in its own.
+- An English word inside an Arabic sentence is written in English when it is heard clearly («من ال drive through»), but some still come out in Arabic letters, such as «السيرتش» for "search". With other pairs of languages a single foreign word usually takes the letters of the sentence it is in.
 - Sometimes a word that has just been typed is corrected once more of the sentence is heard. That is what the red dot is telling you.
 - Two languages can run together, not more.
 
@@ -78,7 +78,9 @@ build/Imla.app/Contents/MacOS/imla --file speech.wav --langs ar,en --live
 
 ## How two languages work together
 
-TinyASR recognizes one language at a time. Imla runs one recognizer per language on the same sound, and both write what they hear along with how sure they are of every word; the wrong language is usually silent or unsure. Imla then takes the most convincing path through the two, with a cost for every switch so that one odd word does not flip the sentence. It is about 120 lines, in [`Choice.swift`](app/Sources/Choice.swift).
+TinyASR recognizes one language at a time. Imla runs one recognizer per language on the same sound, and both write what they hear along with how sure they are of every word; the wrong language is usually silent or unsure. Imla then takes the most convincing path through the two, with a cost for every switch so that one odd word does not flip the sentence. That is [`Choice.swift`](app/Sources/Choice.swift).
+
+Arabic with English gets one more step, because the Arabic recognizer spells English words in Arabic letters and is sure of them («إكسبيرينسز»). When such a word is not in the Mac's own Arabic dictionary, and at that moment the English recognizer heard a real English word that sounds like it ("experiences"), the English one is written. There is no word list: that is [`Loanwords.swift`](app/Sources/Loanwords.swift).
 
 | | |
 |---|---|

@@ -14,6 +14,7 @@ struct Choice {
     private static let step = 0.05 // ثانية
     private static let around = 0.2 // ما حول الكلمة يُحسب منها
     private static let switching = 0.9 // ثقة كاملة مدة 0.9 ثانية
+    private static let easy = 0.35 // وإلى عبارة كتب العربي مكانها ما ليس عربيًا
     private static let least = 0.35 // كلمة صحيحة قد تأتي بثقة صفر
     private static let silence = 1.6 // بعده سكوت بهذا الطول: سمعتها اللغتان كاملة
     private static let patience = 0.8 // ثانية تُسمع بعد أن تُثبّت لغة جملتها، فقد تكون الأخرى لم تسمعها كاملة بعد
@@ -22,7 +23,15 @@ struct Choice {
     private var ends: [(side: Int, at: Double, due: Double)] = []
     private var cut = -1.0
 
-    init(count: Int) { sides = Array(repeating: Side(), count: count) }
+    /// رقم العربية ورقم الإنجليزية إن عملتا معًا.
+    private let mixed: (ar: Int, en: Int)?
+    private var loans = Loanwords()
+
+    init(_ langs: [String]) {
+        sides = Array(repeating: Side(), count: langs.count)
+        let bases = langs.map(Catalog.base)
+        if let ar = bases.firstIndex(of: "ar"), let en = bases.firstIndex(of: "en") { mixed = (ar, en) } else { mixed = nil }
+    }
 
     mutating func commit(_ side: Int, _ words: [Word], now: Double) {
         sides[side].done += words
@@ -54,7 +63,7 @@ struct Choice {
     }
 
     /// ما لم يثبت بعد، كل كلمة ومعها الفراغ الذي قبلها.
-    var hearing: [String] { Self.texts(pick()) }
+    mutating func hearing() -> [String] { Self.texts(pick()) }
 
     private mutating func close(_ at: Double) {
         cut = at
@@ -66,15 +75,23 @@ struct Choice {
 
     typealias Picked = (side: Int, word: Word)
 
-    private func pick() -> [Picked] {
+    private mutating func pick() -> [Picked] {
         let heard = sides.map { ($0.done + $0.open).filter { $0.middle > cut } }
         let all = heard.enumerated().flatMap { i, words in words.map { (side: i, word: $0) } }
         guard sides.count > 1, Set(all.map(\.side)).count > 1 else { return all }
         let from = all.map(\.word.start).min()! - Self.around
         let count = Int((all.map(\.word.end).max()! + Self.around - from) / Self.step) + 1
-        let sure = heard.map { words in
+        // كلمة كتبها العربي وليست عربية، وسمعها الإنجليزي: لا يُحسب للعربي فيها شيء.
+        var english: [Double: String] = [:], lost = Set<Double>(), phrases: [ClosedRange<Double>] = []
+        if let mixed {
+            for w in heard[mixed.ar] {
+                if let text = loans.english(for: w, in: heard[mixed.en]) { english[w.start] = text; lost.insert(w.start) }
+                if let phrase = loans.phrase(over: w, in: heard[mixed.en]) { phrases.append(phrase); lost.insert(w.start) }
+            }
+        }
+        let sure = heard.enumerated().map { side, words in
             var line = [Double](repeating: 0, count: count)
-            for w in words {
+            for w in words where side != mixed?.ar || !lost.contains(w.start) {
                 let a = max(0, Int((w.start - Self.around - from) / Self.step)), b = min(count - 1, Int((w.end + Self.around - from) / Self.step))
                 if a <= b { for i in a...b { line[i] = max(line[i], w.conf, Self.least) } }
             }
@@ -86,10 +103,12 @@ struct Choice {
             let top = best.indices.max { best[$0] < best[$1] }!
             var came = Array(best.indices)
             var now = best
+            let time = from + Double(i) * Self.step
+            let price = phrases.contains { $0.lowerBound - Self.around <= time && time <= $0.upperBound + 2 * Self.around } ? Self.easy : Self.switching
             for s in best.indices {
-                if best[top] - Self.switching > best[s] {
+                if best[top] - price > best[s] {
                     came[s] = top
-                    now[s] = best[top] - Self.switching
+                    now[s] = best[top] - price
                 }
                 now[s] += sure[s][i] * Self.step
             }
@@ -98,8 +117,15 @@ struct Choice {
         }
         var path = [Int](repeating: best.indices.max { best[$0] < best[$1] }!, count: count)
         for i in stride(from: count - 1, to: 0, by: -1) { path[i - 1] = back[i][path[i]] }
-        return all.filter { path[min(count - 1, max(0, Int(($0.word.middle - from) / Self.step)))] == $0.side }
+        var picked = all.filter { path[min(count - 1, max(0, Int(($0.word.middle - from) / Self.step)))] == $0.side }
             .sorted { $0.word.start < $1.word.start }
+        guard let mixed, !english.isEmpty else { return picked }
+        for i in picked.indices where picked[i].side == mixed.ar {
+            let w = picked[i].word
+            let beside = [i - 1, i + 1].contains { picked.indices.contains($0) && picked[$0].side == mixed.ar && english[picked[$0].word.start] != nil }
+            if let text = english[w.start] ?? (beside ? loans.english(for: w, in: heard[mixed.en], beside: true) : nil) { picked[i].word.text = text }
+        }
+        return picked
     }
 
     private static func texts(_ picked: [Picked]) -> [String] {
