@@ -27,6 +27,19 @@ struct Loanwords {
                 if score >= (beside ? 0.75 : Self.alike), score > best?.score ?? 0 { best = ((prefix.isEmpty ? "" : prefix + " ") + small(text), score) }
             }
         }
+        // كلمتان أو ثلاث جمعها العربي في واحدة: «البرايفتور» و«drive through».
+        if !beside {
+            for i in heard.indices where heard[i].start > arabic.start - Self.near {
+                for j in i + 1..<max(i + 1, min(i + 3, heard.count)) where heard[j].end < arabic.end + Self.near {
+                    let texts = heard[i...j].map { Typist.unmarked($0.text) }
+                    guard heard[i...j].allSatisfy({ $0.conf >= Self.sure }), texts.allSatisfy({ spelled($0, "en") }) else { continue }
+                    for prefix in [""] + Self.prefixes where bare.hasPrefix(prefix) && bare.count - prefix.count > 4 {
+                        let score = likeness(String(bare.dropFirst(prefix.count)), texts.joined()) - (prefix.isEmpty ? 0 : 0.01)
+                        if score >= 0.7, score > best?.score ?? 0 { best = ((prefix.isEmpty ? "" : prefix + " ") + texts.map { small($0) }.joined(separator: " "), score) }
+                    }
+                }
+            }
+        }
         guard let best else { return nil }
         return best.text + arabic.text.dropFirst(bare.count)
     }
@@ -70,8 +83,8 @@ struct Loanwords {
     // MARK: الكلمات الشائعة
 
     /// الكتابة ← الإنجليزية: كما في الملف، وبعد توحيد ما يُكتب بأكثر من حرف.
-    private static let common: (exact: [String: String], near: [String: String], longest: Int) = {
-        var exact: [String: String] = [:], near: [String: String] = [:], longest = 1
+    private static let common: (exact: [String: String], near: [String: String], sounds: [(way: [Character], full: [Character], text: String)], longest: Int) = {
+        var exact: [String: String] = [:], near: [String: String] = [:], spoken: [(way: [Character], full: [Character], text: String)] = [], longest = 1
         let file = Bundle.main.url(forResource: "loanwords", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         for line in file.split(separator: "\n") where !line.hasPrefix("#") {
             let parts = line.split(separator: " ").map(String.init)
@@ -80,9 +93,10 @@ struct Loanwords {
                 longest = max(longest, way.split(separator: "_").count)
                 exact[plain(whole)] = text
                 near[rough(whole)] = text
+                spoken.append((sounds(arabic: whole), full(whole), text))
             }
         }
-        return (exact, near, longest)
+        return (exact, near, spoken, longest)
     }()
 
     private static func plain(_ word: String) -> String {
@@ -95,7 +109,7 @@ struct Loanwords {
     }
 
     /// ما في كلام العربي من الكلمات الشائعة: رقم الكلمة ← نصها الإنجليزي، وفارغ لما دخل في التي قبله («جي تي اي» ← «GTA»).
-    mutating func common(in words: [Word]) -> [Int: String] {
+    mutating func common(in words: [Word], beside heard: [Word]) -> [Int: String] {
         var out: [Int: String] = [:]
         var i = 0
         while i < words.count {
@@ -105,7 +119,7 @@ struct Loanwords {
                 let bare = run.map { Typist.unmarked($0.text).trimmingCharacters(in: .whitespaces) }
                 // كلمات متتابعة بلا وقفة ولا علامة بينها.
                 guard zip(run, run.dropFirst()).allSatisfy({ $1.start - $0.end < Self.breath }), zip(run, bare).dropLast().allSatisfy({ $0.text == $1 }),
-                      let text = common(bare) else { continue }
+                      let text = common(bare) ?? (count < 3 && !run.contains { english(for: $0, in: heard) != nil } ? alike(bare) : nil) else { continue }
                 out[i] = text + run.last!.text.dropFirst(bare.last!.count)
                 for k in 1..<max(count, 2) where k < count { out[i + k] = "" }
                 took = count
@@ -125,6 +139,28 @@ struct Loanwords {
         while to + 1 < heard.count, heard[to + 1].start - heard[to].end < Self.breath { to += 1 }
         for (i, one) in arabic.enumerated() where one.middle > heard[from].start && one.middle < heard[to].end && common[i] == nil { return nil }
         return heard[from...to].map(\.conf).max()! + 0.05
+    }
+
+    /// كلمة ليست عربية ولا في القائمة كما كُتبت، لكن نطقها نطق واحدة منها إلا حرفًا: «البرايفتور» ← «ال drive through».
+    /// السواكن وحدها لا تكفي («بآياتها» و«video call»)، فتُقارن حروف المد وترتيبها أيضًا.
+    private mutating func alike(_ words: [String]) -> String? {
+        let whole = words.joined()
+        guard !spelled(words[0], "ar"), !whole.unicodeScalars.contains(where: { (0x64B...0x652).contains($0.value) || $0.value < 0x600 }) else { return nil }
+        // «فيتابعك» عربية لا يعرفها القاموس إلا بلا الفاء.
+        if let first = words[0].first, "وفبلكس".contains(first), words[0].count > 4, spelled(String(words[0].dropFirst()), "ar") { return nil }
+        var best: (text: String, score: Double)?, tied = false
+        for prefix in [""] + Self.prefixes where whole.hasPrefix(prefix) && whole.count - prefix.count > 4 {
+            let rest = String(whole.dropFirst(prefix.count)), said = Self.sounds(arabic: rest), letters = Self.full(rest)
+            for one in Self.common.sounds where min(said.count, one.way.count) > 3 {
+                let off = Self.distance(said, one.way), long = max(said.count, one.way.count)
+                guard off == 0 || (off == 1 && long > 4 && words.count == 1) else { continue }
+                let close = 1 - Double(Self.distance(letters, one.full)) / Double(max(letters.count, one.full.count))
+                guard close >= 0.75 else { continue }
+                let score = close - (prefix.isEmpty ? 0 : 0.01), text = (prefix.isEmpty ? "" : prefix + " ") + one.text
+                if score > best?.score ?? 0 { (best, tied) = ((text, score), false) } else if score == best?.score, text != best?.text { tied = true }
+            }
+        }
+        return tied ? nil : best?.text
     }
 
     private mutating func common(_ words: [String]) -> String? {
@@ -162,21 +198,32 @@ struct Loanwords {
         let key = arabic + "|" + english
         if let was = pairs[key] { return was }
         let a = Self.sounds(arabic: arabic), b = Self.sounds(english: english.lowercased())
-        var row = Array(0...b.count)
-        for i in a.indices {
-            var last = row[0]
-            row[0] = i + 1
-            for j in b.indices {
-                let now = min(row[j + 1] + 1, row[j] + 1, last + (a[i] == b[j] ? 0 : 1))
-                last = row[j + 1]
-                row[j + 1] = now
-            }
-        }
+        let off = Self.distance(a, b)
         // القصيرة تشبه كلمات كثيرة، فلا تُقبل إلا مطابقة: «سيرتش» ليست «surge».
         let long = max(a.count, b.count)
-        let score = min(a.count, b.count) < 2 || (long < 4 && row[b.count] > 0) ? 0 : 1 - Double(row[b.count]) / Double(long)
+        let score = min(a.count, b.count) < 2 || (long < 4 && off > 0) ? 0 : 1 - Double(off) / Double(long)
         pairs[key] = score
         return score
+    }
+
+    /// كم حرفًا يختلف، وتبديل حرفين متجاورين واحد («ور» و«رو»).
+    private static func distance(_ a: [Character], _ b: [Character]) -> Int {
+        var rows = [Array(0...b.count)]
+        for i in a.indices {
+            var row = [i + 1]
+            for j in b.indices {
+                var now = min(rows[i][j + 1] + 1, row[j] + 1, rows[i][j] + (a[i] == b[j] ? 0 : 1))
+                if i > 0, j > 0, a[i] == b[j - 1], a[i - 1] == b[j] { now = min(now, rows[i - 1][j - 1] + 1) }
+                row.append(now)
+            }
+            rows.append(row)
+        }
+        return rows[a.count][b.count]
+    }
+
+    /// السواكن وحروف المد معًا.
+    private static func full(_ arabic: String) -> [Character] {
+        flat(plain(arabic).replacingOccurrences(of: "تش", with: "چ").reduce(into: "") { $0 += arabicSounds[$1] ?? (["ا": "a", "آ": "a", "و": "w", "ي": "y"][$1] ?? "") })
     }
 
     private static let arabicSounds: [Character: String] = [

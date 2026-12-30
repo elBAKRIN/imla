@@ -78,7 +78,7 @@ struct Choice {
     private mutating func pick() -> [Picked] {
         let heard = sides.map { ($0.done + $0.open).filter { $0.middle > cut } }
         let all = heard.enumerated().flatMap { i, words in words.map { (side: i, word: $0) } }
-        let common = mixed.map { loans.common(in: heard[$0.ar]) } ?? [:]
+        let common = mixed.map { loans.common(in: heard[$0.ar], beside: heard[$0.en]) } ?? [:]
         guard sides.count > 1, Set(all.map(\.side)).count > 1 else {
             guard let mixed, all.first?.side == mixed.ar else { return all }
             return all.enumerated().map { i, one in
