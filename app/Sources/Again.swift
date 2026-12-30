@@ -12,20 +12,19 @@ struct Again {
     private static let longest = 3.0 // أطول من هذا ليس كلمة ضاعت
     static let leading: Set<String> = ["the", "then", "let", "let's", "a", "an", "and", "shall", "i", "in", "ah", "uh", "el", "all", "oh", "so", "will", "well", "were"]
 
-    var clock = 0.0
     private var heard: [(arabic: Bool, from: Double, to: Double, words: [Word])] = []
-    /// ما لم يثبت يتغيّر مع كل قطعة صوت، فلا يُسمع فيه جديد إلا كل نصف ثانية. وعند التثبيت يُسمع كل ما بقي.
-    var hurry = false
-    private var last = -1.0
-    private static let every = 0.5
+    /// لا يُسمع شيء والكلام مستمر، فذلك يزاحم العربي ويُنقص مراجعته لما كتب. يُسمع حين تنتهي الجملة، وما قبل هذا الوقت وحده.
+    var until = -1.0
 
-    mutating func forget() { heard = []; last = -1 }
+    /// متى سكت الكلام.
+    private var quiet: Double?
+
+    mutating func forget() { (heard, quiet) = ([], nil) }
 
     private mutating func hear(_ from: Double, _ to: Double, arabic: Bool = false) -> [Word] {
         // أوقات الكلمات تتزحزح قليلًا كلما راجع المودل الجملة.
         if let was = heard.last(where: { $0.arabic == arabic && abs($0.from - from) < 0.16 && abs($0.to - to) < 0.16 }) { return was.words }
-        guard !hurry || clock - last >= Self.every else { return [] }
-        last = clock
+        guard to <= until + 0.3 else { return [] }
         let words = listen(arabic, from, to)
         heard.append((arabic, from, to, words))
         return words
@@ -34,9 +33,11 @@ struct Again {
     /// كلمات إنجليزية لفراغات العربي. `now`: آخر ما سُمع، فلا يُسأل عن فراغ لم يكتمل. `from`: ما قبله ثبت.
     mutating func fill(_ arabic: [Word], beside english: [Word], outside phrases: [ClosedRange<Double>], from: Double, now: Double, loans: inout Loanwords) -> [Word] {
         var out: [Word] = []
+        var now = now
+        if let was = quiet, was <= now, voiced(was, now) < 0.1 { now = was } else { quiet = voiced(max(from, now - 0.6), now) < 0.1 ? now : nil }
         for i in 0...arabic.count {
             let a = i > 0 ? arabic[i - 1].end : from, b = i < arabic.count ? arabic[i].start : now
-            guard b - a > Self.gap, b - a < Self.longest || i == 0 || i == arabic.count, i < arabic.count || voiced(max(a, now - 0.6), now) < 0.1 else { continue }
+            guard b - a > Self.gap, b - a < Self.longest || i == 0 || i == arabic.count, i < arabic.count || quiet != nil || until == .infinity else { continue }
             let low = max(a, b - Self.longest)
             guard !phrases.contains(where: { $0.lowerBound < b && $0.upperBound > low }) else { continue }
             guard voiced(low + 0.1, b - 0.1) >= 0.25 else { continue }

@@ -23,8 +23,11 @@ final class Engine {
     private let queue = DispatchQueue(label: "imla.engine", qos: .userInteractive)
     private var models: [String: OpaquePointer] = [:]
     private var sessions: [OpaquePointer] = []
-    /// للفحص بالملفات: المحرّك يراجع الجملة مرات أقل حين يبطئ الجهاز، فتتغيّر النتيجة مع زحامه. وبهذه لا تتغيّر.
+    /// للفحص بالملفات: لا تتغيّر النتيجة مع زحام الجهاز.
     static var steady = false
+    /// المحرّك يراجع الجملة مرات أقل حين يبطئ الجهاز، فيخطئ في كلمات يعرفها. فيرى الوقت واقفًا ويراجعها كاملة، إلا إن تأخّر
+    /// عن الكلام أكثر من ثلاث ثوانٍ فيرى الوقت كما هو حتى يلحق.
+    fileprivate static let pace = Pace()
     private var choice = Choice([])
     private var clock = 0.0 // ثواني الصوت منذ البدء
     /// آخر الصوت في الذاكرة، ليُعاد إسماع كلمة منه. لا يُحفظ في ملف.
@@ -63,7 +66,7 @@ final class Engine {
             var err = [CChar](repeating: 0, count: 512)
             for lang in langs {
                 guard let file = Catalog.file(of: lang), let model = self.models[file.file],
-                      let session = tinyasr_session_new(model, lang, Self.steady ? { 0 } : nil, 0, 0, &err, err.count) else {
+                      let session = tinyasr_session_new(model, lang, Self.steady ? { 0 } as @convention(c) () -> Double : paced, 0, 0, &err, err.count) else {
                     self.end()
                     return done(String(cString: err))
                 }
@@ -83,7 +86,9 @@ final class Engine {
     }
 
     func push(_ pcm: [Float]) {
+        Self.pace.wait(Double(pcm.count) / 16000)
         queue.async {
+            defer { Self.pace.wait(-Double(pcm.count) / 16000) }
             guard !self.sessions.isEmpty else { return }
             self.clock += Double(pcm.count) / 16000
             self.sound += pcm
@@ -176,5 +181,30 @@ final class Engine {
             }
         }
         while let words = choice.next(now: clock) { if !words.isEmpty { onCommit(words) } }
+    }
+}
+
+private func paced() -> Double { Engine.pace.time() }
+
+/// ساعة تقف ما دام المحرّك يلحق بالكلام.
+private final class Pace {
+    private let lock = NSLock()
+    private var shown = 0.0
+    private var last = ProcessInfo.processInfo.systemUptime
+    private var waiting = 0.0 // ثواني صوت لم تُسمع بعد
+
+    func wait(_ seconds: Double) {
+        lock.lock()
+        waiting += seconds
+        lock.unlock()
+    }
+
+    func time() -> Double {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = ProcessInfo.processInfo.systemUptime
+        if waiting > 3 { shown += now - last }
+        last = now
+        return shown
     }
 }

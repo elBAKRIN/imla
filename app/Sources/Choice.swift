@@ -46,15 +46,17 @@ struct Choice {
     /// كلمات الجملة التالية التي ثبتت، أو nil إن لم يثبت شيء. تثبت حين تثبّتها اللغة التي قيلت بها.
     mutating func next(now: Double) -> [String]? {
         self.now = now
-        again.clock = now
-        again.hurry = false
+        again.until = -1
         // كلمة إنجليزية في آخر الكلام سمعها الإنجليزي وحدها: لا مودل يثبّتها، فتثبت بعد السكوت.
-        if let mixed, ends.isEmpty, sides.allSatisfy({ $0.done.isEmpty && $0.open.isEmpty }), let last = pick().last, now - last.word.end > Self.silence {
-            ends.append((mixed.ar, last.word.end + Self.step, now))
+        if let mixed, ends.isEmpty, sides.allSatisfy({ $0.done.isEmpty && $0.open.isEmpty }) {
+            again.until = now
+            if let last = pick().last, now - last.word.end > Self.silence { ends.append((mixed.ar, last.word.end + Self.step, now)) }
+            again.until = -1
         }
         while let end = ends.first, end.due <= now {
             ends.removeFirst()
             guard end.at > cut else { continue }
+            again.until = end.at
             // ما بعدها يدل على لغتها أيضًا.
             let picked = pick().filter { $0.word.middle <= end.at }
             guard picked.last?.side == end.side else { continue }
@@ -66,7 +68,7 @@ struct Choice {
 
     mutating func finish(now: Double) -> [String] {
         self.now = now
-        again.hurry = false
+        again.until = .infinity
         ends = []
         let picked = pick()
         close(.infinity)
@@ -75,7 +77,7 @@ struct Choice {
 
     /// ما لم يثبت بعد، كل كلمة ومعها الفراغ الذي قبلها.
     mutating func hearing() -> [String] {
-        again.hurry = true
+        again.until = -1
         return Self.texts(pick())
     }
 

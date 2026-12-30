@@ -2,7 +2,7 @@
 # "_" is a space, on both sides. Read by Loanwords.swift: the exact spelling is enough, and a near one (ق or غ for ج, ط for ت,
 # ص for س, تش for ش) counts only when the Mac's Arabic dictionary does not know the word.
 # Left out on purpose: words that also mean something in Arabic (سيف, جيت, فول), and words that are simply Arabic by now
-# (فيديو, موبايل, بلوتوث).
+# (فيديو, موبايل, بلوتوث, سيرفر, شات).
 drive درايف
 through ثرو
 file فايل
@@ -34,18 +34,14 @@ upload ابلود اب_لود
 link لينك
 links لينكس لينكات
 website ويبسايت ويب_سايت
-web ويب
 online اونلاين اون_لاين
 offline اوفلاين اوف_لاين
 application ابليكيشن ابلكيشن
 applications ابليكيشنز
 software سوفتوير سوفت_وير
 hardware هاردوير هارد_وير
-server سيرفر
-servers سيرفرات سيرفرز
 database داتابيس داتا_بيس
 data داتا
-code كود
 coding كودينج
 developer ديفلوبر ديفيلوبر
 developers ديفلوبرز
@@ -53,8 +49,6 @@ development ديفلوبمنت ديفيلوبمنت
 design ديزاين
 designer ديزاينر
 dashboard داشبورد داش_بورد
-model موديل
-models موديلز
 project بروجكت بروجيكت
 projects بروجكتس بروجيكتس
 product برودكت
@@ -82,8 +76,6 @@ charger تشارجر
 battery باتري
 wireless وايرلس
 backup باك_اب باكاب
-cloud كلاود
-Claude كلود
 GitHub قيت_هب قيت_هوب جيت_هوب جيت_هب جيتهب جيت_هاب جيتهاب
 commit كوميت
 push بوش
@@ -104,7 +96,6 @@ notification نوتيفيكيشن نوتفكيشن
 notifications نوتيفيكيشنز نوتفكيشنز
 message مسج ميسج
 messages مسجات ميسجز
-chat تشات شات
 group جروب
 groups جروبات
 channel تشانل شانل
@@ -290,7 +281,6 @@ USB يو_اس_بي
 SDK اس_دي_كي
 CEO سي_اي_او
 VIP في_اي_بي
-WiFi واي_فاي وايفاي
 GPS جي_بي_اس
 thank_you ثانك_يو ثينك_يو
 thanks ثانكس

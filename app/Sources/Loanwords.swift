@@ -12,6 +12,7 @@ struct Loanwords {
 
     private var known: [String: Bool] = [:]
     private var pairs: [String: Double] = [:]
+    private var sounded: [String: String?] = [:]
 
     /// الكلمة الإنجليزية التي قيلت مكان هذه العربية، ومعها ما التصق بأولها: «والبريفيس» ← «وال previous».
     /// `beside`: بجانبها كلمة ثبت أنها إنجليزية، فتكفي ثقة الإنجليزي الأعلى ولو قبلها القاموس («ثرو» بعد «drive»).
@@ -106,7 +107,7 @@ struct Loanwords {
         let words = heard[from...to]
         let sure = words.reduce(0) { $0 + $1.conf } / Double(words.count)
         let real = words.filter { spelled(Typist.unmarked($0.text), "en") }.count
-        return words.count > 2 && sure >= 0.5 && Double(real) >= 0.8 * Double(words.count) ? heard[from].start...heard[to].end : nil
+        return words.count > 2 && sure >= 0.6 && Double(real) >= 0.8 * Double(words.count) ? heard[from].start...heard[to].end : nil
     }
 
     /// كلام عربي كتبه الإنجليزي بحروفه: «Rachtan should drive through Tradgawa» مكان «رحت الدرايف ثرو طلبت قهوة».
@@ -199,6 +200,9 @@ struct Loanwords {
     /// السواكن وحدها لا تكفي («بآياتها» و«video call»)، فتُقارن حروف المد وترتيبها أيضًا.
     private mutating func alike(_ words: [String]) -> String? {
         let whole = words.joined()
+        if let was = sounded[whole] { return was }
+        var found: String?
+        defer { sounded[whole] = .some(found) }
         guard !spelled(words[0], "ar"), !whole.unicodeScalars.contains(where: { (0x64B...0x652).contains($0.value) || $0.value < 0x600 }) else { return nil }
         // «فيتابعك» عربية لا يعرفها القاموس إلا بلا الفاء.
         if let first = words[0].first, "وفبلكس".contains(first), words[0].count > 4, spelled(String(words[0].dropFirst()), "ar") { return nil }
@@ -214,7 +218,8 @@ struct Loanwords {
                 if score > best?.score ?? 0 { (best, tied) = ((text, score), false) } else if score == best?.score, text != best?.text { tied = true }
             }
         }
-        return tied ? nil : best?.text
+        found = tied ? nil : best?.text
+        return found
     }
 
     private mutating func common(_ words: [String]) -> String? {
